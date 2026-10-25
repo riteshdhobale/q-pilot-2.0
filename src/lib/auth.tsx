@@ -151,6 +151,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [syncProfile]);
 
+  const signInWithDemoRole = useCallback((role: UserRole) => {
+    setActiveRole(role);
+    setLiveProfile(null);
+    if (typeof window !== "undefined") {
+      localStorage.setItem(STORAGE_KEY, role);
+    }
+  }, []);
+
   const signInWithEmail = useCallback(
     async (email: string, password: string): Promise<{ error: Error | null; role?: UserRole }> => {
       // 1. Attempt Supabase Auth login
@@ -253,14 +261,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     [syncProfile],
   );
-
-  const signInWithDemoRole = useCallback((role: UserRole) => {
-    setActiveRole(role);
-    setLiveProfile(null);
-    if (typeof window !== "undefined") {
-      localStorage.setItem(STORAGE_KEY, role);
-    }
-  }, []);
 
   const signOut = useCallback(async () => {
     try {
