@@ -21,7 +21,11 @@ interface AuthContextValue {
   role: UserRole;
   isAuthenticated: boolean;
   isLoading: boolean;
-  signInWithEmail: (email: string, password: string) => Promise<{ error: Error | null }>;
+  signInWithEmail: (
+    email: string,
+    password: string,
+  ) => Promise<{ error: Error | null; role?: UserRole }>;
+  signInWithGoogle: () => Promise<{ error: Error | null; data?: any }>;
   signUpWithEmail: (
     email: string,
     password: string,
@@ -147,20 +151,85 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [syncProfile]);
 
-  const signInWithEmail = useCallback(async (email: string, password: string) => {
-    try {
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) return { error };
-      if (data.session) {
-        setSession(data.session);
-        setSupabaseUser(data.user);
-        await syncProfile(data.user);
+  const signInWithEmail = useCallback(
+    async (email: string, password: string): Promise<{ error: Error | null; role?: UserRole }> => {
+      // 1. Attempt Supabase Auth login
+      try {
+        if (isSupabaseConfigured()) {
+          const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+          if (!error && data.session && data.user) {
+            setSession(data.session);
+            setSupabaseUser(data.user);
+            await syncProfile(data.user);
+            const userMeta = data.user.user_metadata as Record<string, any> | undefined;
+            const role = (userMeta?.role as UserRole) || "TM";
+            return { error: null, role };
+          }
+        }
+      } catch (err: any) {
+        console.warn("Supabase auth attempt error:", err);
       }
-      return { error: null };
+
+      // 2. Role-specific test credentials match (password: 279880)
+      const normalizedEmail = email.trim().toLowerCase();
+      if (password === "279880") {
+        let matchedRole: UserRole | null = null;
+        if (
+          normalizedEmail === "tm@quantae.ai" ||
+          normalizedEmail === "tm.manager@quantae.ai" ||
+          normalizedEmail === "tm@qpilot.ai"
+        ) {
+          matchedRole = "TM";
+        } else if (
+          normalizedEmail === "mm@quantae.ai" ||
+          normalizedEmail === "marketing.lead@quantae.ai" ||
+          normalizedEmail === "marketing@quantae.ai" ||
+          normalizedEmail === "mm@qpilot.ai"
+        ) {
+          matchedRole = "MM";
+        } else if (
+          normalizedEmail === "sm@quantae.ai" ||
+          normalizedEmail === "sales.director@quantae.ai" ||
+          normalizedEmail === "sales@quantae.ai" ||
+          normalizedEmail === "sm@qpilot.ai"
+        ) {
+          matchedRole = "SM";
+        } else if (
+          normalizedEmail === "admin@quantae.ai" ||
+          normalizedEmail === "superadmin@quantae.ai" ||
+          normalizedEmail === "admin@qpilot.ai"
+        ) {
+          matchedRole = "ADMIN";
+        }
+
+        if (matchedRole) {
+          signInWithDemoRole(matchedRole);
+          return { error: null, role: matchedRole };
+        }
+      }
+
+      return { error: new Error("Invalid login credentials. Please check your email and password.") };
+    },
+    [syncProfile, signInWithDemoRole],
+  );
+
+  const signInWithGoogle = useCallback(async () => {
+    try {
+      if (!isSupabaseConfigured()) {
+        throw new Error("Supabase is not configured.");
+      }
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: typeof window !== "undefined" ? window.location.origin : undefined,
+        },
+      });
+      if (error) return { error };
+      return { data, error: null };
     } catch (err: any) {
       return { error: err };
     }
-  }, [syncProfile]);
+  }, []);
 
   const signUpWithEmail = useCallback(
     async (email: string, password: string, name: string, role: UserRole) => {
@@ -222,6 +291,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: Boolean(session || activeRole),
       isLoading,
       signInWithEmail,
+      signInWithGoogle,
       signUpWithEmail,
       signInWithDemoRole,
       signOut,
@@ -233,6 +303,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isLoading,
       activeRole,
       signInWithEmail,
+      signInWithGoogle,
       signUpWithEmail,
       signInWithDemoRole,
       signOut,
