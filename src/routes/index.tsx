@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { toast } from "sonner";
 import {
   ArrowRight,
   BadgeCheck,
   BarChart3,
+  CheckCircle2,
   LineChart,
   LogIn,
+  LogOut,
   Megaphone,
   Mic,
   ShieldCheck,
@@ -105,7 +108,7 @@ const capabilities = [
 ];
 
 function LandingPage() {
-  const { user, role, signInWithDemoRole, isAuthenticated } = useAuth();
+  const { user, role, signInWithDemoRole, isAuthenticated, supabaseUser, signOut } = useAuth();
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   return (
@@ -120,14 +123,42 @@ function LandingPage() {
           <span className="hidden rounded-xl border border-border/70 bg-card/70 px-3 py-2 text-xs font-bold text-navy backdrop-blur sm:block">
             {QUARTER_LABEL}
           </span>
-          <button
-            type="button"
-            onClick={() => setAuthModalOpen(true)}
-            className="inline-flex h-9 items-center gap-2 rounded-xl border border-border/70 bg-card/80 px-3 text-xs font-bold text-navy backdrop-blur transition-colors hover:border-primary/40 hover:bg-card cursor-pointer"
-          >
-            <LogIn className="size-3.5 text-primary" />
-            <span>Sign In / Role</span>
-          </button>
+          {supabaseUser ? (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setAuthModalOpen(true)}
+                className="inline-flex h-9 items-center gap-2 rounded-xl border border-primary/50 bg-card px-3 text-xs font-bold text-navy backdrop-blur transition-colors hover:border-primary cursor-pointer shadow-xs"
+              >
+                <span className="size-2 rounded-full bg-success animate-pulse" />
+                <span className="text-primary font-bold truncate max-w-[150px]">
+                  {supabaseUser.email}
+                </span>
+                <span className="text-muted-foreground hidden sm:inline">({user.roleLabel})</span>
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  await signOut();
+                  toast.success("Signed out successfully");
+                }}
+                title="Sign Out"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border/70 bg-card/80 px-2.5 text-xs font-bold text-muted-foreground hover:text-destructive hover:bg-card cursor-pointer transition-colors"
+              >
+                <LogOut className="size-3.5" />
+                <span className="hidden sm:inline">Sign Out</span>
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(true)}
+              className="inline-flex h-9 items-center gap-2 rounded-xl border border-border/70 bg-card/80 px-3 text-xs font-bold text-navy backdrop-blur transition-colors hover:border-primary/40 hover:bg-card cursor-pointer"
+            >
+              <LogIn className="size-3.5 text-primary" />
+              <span>Sign In / Role</span>
+            </button>
+          )}
           <Link
             to="/admin/dashboard"
             onClick={() => signInWithDemoRole("ADMIN")}
@@ -157,6 +188,18 @@ function LandingPage() {
             Every role gets a purpose-built dashboard — territory practice, brand campaign control
             and team coaching — all running on the same approved content and AI assessment.
           </p>
+
+          {supabaseUser && (
+            <div className="animate-rise mx-auto mt-6 max-w-xl rounded-2xl border border-primary/30 bg-card/90 p-3.5 text-center backdrop-blur shadow-xs">
+              <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-navy font-bold">
+                <span className="inline-flex items-center gap-1 rounded-full bg-success/15 text-success px-2.5 py-0.5 text-[11px] font-extrabold">
+                  <CheckCircle2 className="size-3.5" /> Signed In
+                </span>
+                <span className="text-navy">{supabaseUser.email}</span>
+                <span className="text-muted-foreground font-normal">• Click any console below to enter:</span>
+              </div>
+            </div>
+          )}
         </section>
 
         <section className="mt-12 grid gap-5 lg:grid-cols-3">
@@ -194,7 +237,7 @@ function LandingPage() {
                 ))}
               </ul>
               <span className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-primary">
-                {item.cta}
+                {supabaseUser ? `Open ${item.role} Console` : item.cta}
                 <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-1" />
               </span>
             </Link>

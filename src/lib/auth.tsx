@@ -82,9 +82,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Upsert default profile for newly registered user
       const userMeta = sbUser.user_metadata as Record<string, any> | undefined;
       const defaultRole = (userMeta?.['role'] as UserRole) || "TM";
-      const name = userMeta?.['name'] || sbUser.email?.split("@")[0] || "User";
+      const name =
+        userMeta?.['full_name'] ||
+        userMeta?.['name'] ||
+        sbUser.email?.split("@")[0] ||
+        "User";
       const roleLabel = DEMO_USERS[defaultRole]?.roleLabel || "Territory Manager";
-      const initials = name.slice(0, 2).toUpperCase();
+      const initials =
+        name
+          .split(" ")
+          .map((part: string) => part[0])
+          .join("")
+          .slice(0, 2)
+          .toUpperCase() || "QP";
 
       await supabase.from("profiles").upsert({
         id: sbUser.id,
@@ -151,13 +161,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [syncProfile]);
 
-  const signInWithDemoRole = useCallback((role: UserRole) => {
-    setActiveRole(role);
-    setLiveProfile(null);
-    if (typeof window !== "undefined") {
-      localStorage.setItem(STORAGE_KEY, role);
-    }
-  }, []);
+  const signInWithDemoRole = useCallback(
+    (role: UserRole) => {
+      setActiveRole(role);
+      if (typeof window !== "undefined") {
+        localStorage.setItem(STORAGE_KEY, role);
+      }
+      setLiveProfile((prev) => {
+        if (!prev && !supabaseUser) return null;
+        const meta = supabaseUser?.user_metadata as Record<string, any> | undefined;
+        const currentName =
+          prev?.name ||
+          meta?.['full_name'] ||
+          meta?.['name'] ||
+          supabaseUser?.email?.split("@")[0] ||
+          DEMO_USERS[role]?.name ||
+          "User";
+        const currentEmail = prev?.email || supabaseUser?.email || DEMO_USERS[role]?.email || "";
+        const roleLabel = DEMO_USERS[role]?.roleLabel || role;
+        const initials =
+          currentName
+            .split(" ")
+            .map((part: string) => part[0])
+            .join("")
+            .slice(0, 2)
+            .toUpperCase() || "QP";
+
+        return {
+          id: prev?.id || supabaseUser?.id || "user",
+          name: currentName,
+          role,
+          roleLabel,
+          email: currentEmail,
+          territory: prev?.territory || "Field Territory",
+          reportingManager: prev?.reportingManager || "Manager",
+          currentCampaignId: prev?.currentCampaignId || "cardiocare-a",
+          initials,
+        };
+      });
+    },
+    [supabaseUser],
+  );
 
   const signInWithEmail = useCallback(
     async (email: string, password: string): Promise<{ error: Error | null; role?: UserRole }> => {
