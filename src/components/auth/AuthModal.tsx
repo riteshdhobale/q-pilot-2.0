@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
@@ -77,17 +77,20 @@ const ROLES: Array<{
 export function AuthModal({
   trigger,
   defaultRole,
+  defaultTab = "signup",
   open,
   onOpenChange,
 }: {
   trigger?: React.ReactNode;
   defaultRole?: UserRole;
+  defaultTab?: "signin" | "signup";
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
   const {
     user,
     role: currentRole,
+    isAuthenticated,
     signInWithEmail,
     signInWithGoogle,
     signUpWithEmail,
@@ -101,6 +104,7 @@ export function AuthModal({
   const effectiveOpen = open !== undefined ? open : isOpen;
   const setEffectiveOpen = onOpenChange !== undefined ? onOpenChange : setIsOpen;
 
+  const [activeTab, setActiveTab] = useState<string>(defaultTab);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -108,17 +112,19 @@ export function AuthModal({
   const [loading, setLoading] = useState(false);
   const [showOtherAccounts, setShowOtherAccounts] = useState(false);
 
-  const handleDemoSelect = (role: UserRole) => {
-    signInWithDemoRole(role);
-    toast.success(`Logged in as ${DEMO_USERS[role].name} (${DEMO_USERS[role].roleLabel})`);
-    setEffectiveOpen(false);
-    navigate({ to: ROLE_NAV[role] });
-  };
+  // Sync tab/role if props change
+  useEffect(() => {
+    if (defaultTab) setActiveTab(defaultTab);
+  }, [defaultTab]);
+
+  useEffect(() => {
+    if (defaultRole) setSignupRole(defaultRole);
+  }, [defaultRole]);
 
   const handleConsoleSelect = (role: UserRole) => {
     signInWithDemoRole(role);
     const roleName = DEMO_USERS[role]?.roleLabel || role;
-    toast.success(`Accessing ${roleName} as ${supabaseUser?.email || user.name}`);
+    toast.success(`Accessing ${roleName} as ${supabaseUser?.email || user.email || user.name}`);
     setEffectiveOpen(false);
     navigate({ to: ROLE_NAV[role] });
   };
@@ -182,7 +188,7 @@ export function AuthModal({
     <Dialog open={effectiveOpen} onOpenChange={setEffectiveOpen}>
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent className="max-w-lg sm:rounded-2xl">
-        {supabaseUser && !showOtherAccounts ? (
+        {isAuthenticated && !showOtherAccounts ? (
           <div className="space-y-4">
             <DialogHeader>
               <div className="flex items-center gap-2 text-primary font-bold text-xs uppercase tracking-wider">
@@ -193,35 +199,35 @@ export function AuthModal({
                 Select Console Workspace
               </DialogTitle>
               <DialogDescription>
-                You are signed in with Google. Select which workspace console you want to launch with this account.
+                Choose which workspace console you want to launch with your authenticated account.
               </DialogDescription>
             </DialogHeader>
 
-            {/* Signed-in Google Account Badge */}
+            {/* Signed-in Account Badge */}
             <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
               <div className="flex items-center gap-3 min-w-0">
-                {(supabaseUser.user_metadata as any)?.avatar_url || (supabaseUser.user_metadata as any)?.picture ? (
+                {(supabaseUser?.user_metadata as any)?.avatar_url || (supabaseUser?.user_metadata as any)?.picture ? (
                   <img
-                    src={(supabaseUser.user_metadata as any)?.avatar_url || (supabaseUser.user_metadata as any)?.picture}
-                    alt={supabaseUser.email || "Google Account"}
+                    src={(supabaseUser?.user_metadata as any)?.avatar_url || (supabaseUser?.user_metadata as any)?.picture}
+                    alt={user.email || "Account"}
                     className="size-11 rounded-full border-2 border-primary/40 object-cover shrink-0"
                   />
                 ) : (
                   <div className="size-11 rounded-full bg-primary text-primary-foreground font-extrabold text-sm grid place-items-center shrink-0 shadow-xs">
-                    {(user.name || supabaseUser.email || "G").slice(0, 2).toUpperCase()}
+                    {(user.initials || user.name || "QP").slice(0, 2).toUpperCase()}
                   </div>
                 )}
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <span className="size-2 rounded-full bg-success animate-pulse" />
                     <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
-                      Signed in with Google
+                      {supabaseUser ? "Signed in with Google" : "Signed In"}
                     </span>
                   </div>
                   <p className="text-sm font-extrabold text-navy truncate">
-                    {(supabaseUser.user_metadata as any)?.full_name || (supabaseUser.user_metadata as any)?.name || supabaseUser.email}
+                    {user.name || user.email}
                   </p>
-                  <p className="text-xs text-muted-foreground truncate">{supabaseUser.email}</p>
+                  <p className="text-xs text-muted-foreground truncate">{user.email}</p>
                 </div>
               </div>
 
@@ -301,7 +307,7 @@ export function AuthModal({
                 onClick={() => setShowOtherAccounts(true)}
                 className="text-xs text-muted-foreground hover:text-navy underline cursor-pointer"
               >
-                Need to test with role-specific demo credentials or another account?
+                Need to sign in with another account?
               </button>
             </div>
           </div>
@@ -313,81 +319,121 @@ export function AuthModal({
                   <Sparkles className="size-4" />
                   Q-Pilot Access
                 </div>
-                {supabaseUser && (
+                {isAuthenticated && (
                   <button
                     type="button"
                     onClick={() => setShowOtherAccounts(false)}
                     className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline cursor-pointer"
                   >
                     <ArrowLeft className="size-3" />
-                    Back to Google Profile
+                    Back to Active Account
                   </button>
                 )}
               </div>
               <DialogTitle className="text-2xl font-extrabold text-navy">
-                Sign In to Q-Pilot
+                {activeTab === "signup" ? "Create Your Account" : "Sign In to Q-Pilot"}
               </DialogTitle>
               <DialogDescription>
-                Choose your role to access your personalized intelligence console, or sign in with your
-                Supabase account.
+                {activeTab === "signup"
+                  ? "Register to access your personalized Q-Pilot workspace consoles."
+                  : "Sign in with your Google account or authorized email credentials."}
               </DialogDescription>
             </DialogHeader>
 
-            <Tabs defaultValue="demo" className="mt-2">
-              <TabsList className="grid w-full grid-cols-3 rounded-xl p-1 bg-muted/60">
-                <TabsTrigger value="demo" className="rounded-lg text-xs font-bold">
-                  1-Click Role
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-2">
+              <TabsList className="grid w-full grid-cols-2 rounded-xl p-1 bg-muted/60">
+                <TabsTrigger value="signup" className="rounded-lg text-xs font-bold">
+                  Create Account
                 </TabsTrigger>
                 <TabsTrigger value="signin" className="rounded-lg text-xs font-bold">
-                  Email Sign In
-                </TabsTrigger>
-                <TabsTrigger value="signup" className="rounded-lg text-xs font-bold">
-                  Register
+                  Sign In
                 </TabsTrigger>
               </TabsList>
 
-              {/* 1-Click Role Switching */}
-              <TabsContent value="demo" className="space-y-3 pt-3">
-                <p className="text-xs text-muted-foreground font-medium">
-                  Instant login for testing each console with simulated permissions:
-                </p>
-                <div className="grid gap-2.5">
-                  {ROLES.map((item) => {
-                    const isCurrent = currentRole === item.role;
-                    const Icon = item.icon;
-                    return (
-                      <button
-                        key={item.role}
-                        type="button"
-                        onClick={() => handleDemoSelect(item.role)}
-                        className={`flex items-start gap-3.5 rounded-xl border p-3 text-left transition-all hover:shadow-soft cursor-pointer ${item.color} ${
-                          isCurrent ? "ring-2 ring-primary" : ""
-                        }`}
-                      >
-                        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-card text-navy shadow-sm">
-                          <Icon className="size-5" />
-                        </span>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-navy">{item.title}</span>
-                            {isCurrent && (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-primary">
-                                <CheckCircle2 className="size-3.5" />
-                                Active
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
-                            {item.desc}
-                          </p>
-                        </div>
-                      </button>
-                    );
-                  })}
+              {/* Create Account Tab */}
+              <TabsContent value="signup" className="pt-3">
+                <form onSubmit={handleSignUp} className="space-y-3.5">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="signup-name" className="text-xs font-bold">
+                      Full Name
+                    </Label>
+                    <Input
+                      id="signup-name"
+                      placeholder="Dr. Arjun Mehta"
+                      className="rounded-xl"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="signup-email" className="text-xs font-bold">
+                      Work Email
+                    </Label>
+                    <Input
+                      id="signup-email"
+                      type="email"
+                      placeholder="arjun@pharma.com"
+                      className="rounded-xl"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="signup-password" className="text-xs font-bold">
+                      Password
+                    </Label>
+                    <Input
+                      id="signup-password"
+                      type="password"
+                      placeholder="Minimum 6 characters"
+                      className="rounded-xl"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      minLength={6}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Assigned Role</Label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {ROLES.map((r) => (
+                        <button
+                          key={r.role}
+                          type="button"
+                          onClick={() => setSignupRole(r.role)}
+                          className={`rounded-xl border p-2 text-xs font-bold transition-all text-left ${
+                            signupRole === r.role
+                              ? "border-primary bg-primary/10 text-primary"
+                              : "border-border text-navy hover:bg-muted"
+                          }`}
+                        >
+                          {r.title}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <Button type="submit" disabled={loading} className="w-full rounded-xl font-bold mt-2 cursor-pointer">
+                    {loading ? "Creating Account..." : "Create Account & Enter Console"}
+                  </Button>
+                </form>
+
+                <div className="pt-3 text-center border-t border-border/60 mt-3">
+                  <p className="text-xs text-muted-foreground">
+                    Already registered?{" "}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("signin")}
+                      className="font-bold text-primary hover:underline cursor-pointer"
+                    >
+                      Sign In here
+                    </button>
+                  </p>
                 </div>
               </TabsContent>
 
-              {/* Email Sign In */}
+              {/* Email Sign In Tab */}
               <TabsContent value="signin" className="pt-3 space-y-4">
                 <Button
                   type="button"
@@ -503,79 +549,22 @@ export function AuthModal({
                   </div>
 
                   <Button type="submit" disabled={loading} className="w-full rounded-xl font-bold cursor-pointer">
-                    {loading ? "Authenticating..." : "Sign In"}
+                    {loading ? "Authenticating..." : "Sign In & Enter Console"}
                   </Button>
                 </form>
-              </TabsContent>
 
-              {/* Create Account */}
-              <TabsContent value="signup" className="pt-3">
-                <form onSubmit={handleSignUp} className="space-y-3.5">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="signup-name" className="text-xs font-bold">
-                      Full Name
-                    </Label>
-                    <Input
-                      id="signup-name"
-                      placeholder="Dr. Arjun Mehta"
-                      className="rounded-xl"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="signup-email" className="text-xs font-bold">
-                      Work Email
-                    </Label>
-                    <Input
-                      id="signup-email"
-                      type="email"
-                      placeholder="arjun@pharma.com"
-                      className="rounded-xl"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="signup-password" className="text-xs font-bold">
-                      Password
-                    </Label>
-                    <Input
-                      id="signup-password"
-                      type="password"
-                      placeholder="Minimum 6 characters"
-                      className="rounded-xl"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                      minLength={6}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-bold">Assigned Role</Label>
-                    <div className="grid grid-cols-2 gap-2">
-                      {ROLES.map((r) => (
-                        <button
-                          key={r.role}
-                          type="button"
-                          onClick={() => setSignupRole(r.role)}
-                          className={`rounded-xl border p-2 text-xs font-bold transition-all text-left ${
-                            signupRole === r.role
-                              ? "border-primary bg-primary/10 text-primary"
-                              : "border-border text-navy hover:bg-muted"
-                          }`}
-                        >
-                          {r.title}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <Button type="submit" disabled={loading} className="w-full rounded-xl font-bold mt-2">
-                    {loading ? "Creating..." : "Create Account"}
-                  </Button>
-                </form>
+                <div className="pt-3 text-center border-t border-border/60">
+                  <p className="text-xs text-muted-foreground">
+                    Don't have an account yet?{" "}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("signup")}
+                      className="font-bold text-primary hover:underline cursor-pointer"
+                    >
+                      Create an account
+                    </button>
+                  </p>
+                </div>
               </TabsContent>
             </Tabs>
           </>

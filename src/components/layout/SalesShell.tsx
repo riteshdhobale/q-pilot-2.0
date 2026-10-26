@@ -10,6 +10,7 @@ import {
 import { QPilotLogo } from "@/components/brand/QPilotLogo";
 import { SummitMark } from "@/components/brand/SummitMark";
 import { cn } from "@/lib/utils";
+import { AuthGuard } from "@/components/auth/AuthGuard";
 import { QUARTERS, QUARTER_LABEL } from "@/data/mock";
 import { salesManager } from "@/data/sales";
 import {
@@ -69,6 +70,14 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 export function SalesShell({ children }: { children: ReactNode }) {
+  return (
+    <AuthGuard consoleTitle="Sales Manager">
+      <SalesShellInner>{children}</SalesShellInner>
+    </AuthGuard>
+  );
+}
+
+function SalesShellInner({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [quarter, setQuarter] = useState(QUARTER_LABEL);
 

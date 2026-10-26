@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { QUARTERS, QUARTER_LABEL } from "@/data/mock";
 import { useAuth } from "@/lib/auth";
 import { AuthModal } from "@/components/auth/AuthModal";
+import { AuthGuard } from "@/components/auth/AuthGuard";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -78,6 +79,36 @@ function ConsoleNav({
  * Dark-sidebar shell used by the manager / admin consoles.
  */
 export function ConsoleShell({
+  navItems,
+  roleLabel,
+  initials,
+  email,
+  searchPlaceholder = "Search...",
+  children,
+}: {
+  navItems: readonly ConsoleNavItem[];
+  roleLabel: string;
+  initials: string;
+  email: string;
+  searchPlaceholder?: string | undefined;
+  children: ReactNode;
+}) {
+  return (
+    <AuthGuard consoleTitle={roleLabel}>
+      <ConsoleShellInner
+        navItems={navItems}
+        roleLabel={roleLabel}
+        initials={initials}
+        email={email}
+        searchPlaceholder={searchPlaceholder}
+      >
+        {children}
+      </ConsoleShellInner>
+    </AuthGuard>
+  );
+}
+
+function ConsoleShellInner({
   navItems,
   roleLabel,
   initials,

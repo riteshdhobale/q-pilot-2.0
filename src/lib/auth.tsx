@@ -39,10 +39,22 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 const STORAGE_KEY = "qpilot_active_role";
+const LOCAL_AUTH_KEY = "qpilot_authenticated_user";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [supabaseUser, setSupabaseUser] = useState<SupabaseAuthUser | null>(null);
+  const [localAuthUser, setLocalAuthUser] = useState<User | null>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const stored = localStorage.getItem(LOCAL_AUTH_KEY);
+        if (stored) return JSON.parse(stored) as User;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  });
   const [isLoading, setIsLoading] = useState(true);
   const [activeRole, setActiveRole] = useState<UserRole>(() => {
     if (typeof window !== "undefined") {
@@ -167,6 +179,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (typeof window !== "undefined") {
         localStorage.setItem(STORAGE_KEY, role);
       }
+      if (localAuthUser) {
+        const updatedUser: User = {
+          ...localAuthUser,
+          role,
+          roleLabel: DEMO_USERS[role]?.roleLabel || role,
+        };
+        setLocalAuthUser(updatedUser);
+        if (typeof window !== "undefined") {
+          localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(updatedUser));
+        }
+      }
       setLiveProfile((prev) => {
         if (!prev && !supabaseUser) return null;
         const meta = supabaseUser?.user_metadata as Record<string, any> | undefined;
@@ -200,7 +223,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
       });
     },
-    [supabaseUser],
+    [supabaseUser, localAuthUser],
   );
 
   const signInWithEmail = useCallback(
@@ -215,6 +238,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             await syncProfile(data.user);
             const userMeta = data.user.user_metadata as Record<string, any> | undefined;
             const role = (userMeta?.role as UserRole) || "TM";
+            const signedUser: User = {
+              id: data.user.id,
+              name: userMeta?.name || userMeta?.full_name || email.split("@")[0],
+              role,
+              roleLabel: DEMO_USERS[role]?.roleLabel || "Territory Manager",
+              email,
+              territory: "Field Territory",
+              reportingManager: "Manager",
+              currentCampaignId: "cardiocare-a",
+              initials: (userMeta?.name || email).slice(0, 2).toUpperCase(),
+            };
+            setLocalAuthUser(signedUser);
+            if (typeof window !== "undefined") {
+              localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(signedUser));
+            }
             return { error: null, role };
           }
         }
@@ -226,12 +264,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const normalizedEmail = email.trim().toLowerCase();
       if (password === "279880") {
         let matchedRole: UserRole | null = null;
+        let matchedUser: User | null = null;
         if (
           normalizedEmail === "tm@quantae.ai" ||
           normalizedEmail === "tm.manager@quantae.ai" ||
           normalizedEmail === "tm@qpilot.ai"
         ) {
           matchedRole = "TM";
+          matchedUser = DEMO_USERS.TM;
         } else if (
           normalizedEmail === "mm@quantae.ai" ||
           normalizedEmail === "marketing.lead@quantae.ai" ||
@@ -239,6 +279,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           normalizedEmail === "mm@qpilot.ai"
         ) {
           matchedRole = "MM";
+          matchedUser = DEMO_USERS.MM;
         } else if (
           normalizedEmail === "sm@quantae.ai" ||
           normalizedEmail === "sales.director@quantae.ai" ||
@@ -246,23 +287,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           normalizedEmail === "sm@qpilot.ai"
         ) {
           matchedRole = "SM";
+          matchedUser = DEMO_USERS.SM;
         } else if (
           normalizedEmail === "admin@quantae.ai" ||
           normalizedEmail === "superadmin@quantae.ai" ||
           normalizedEmail === "admin@qpilot.ai"
         ) {
           matchedRole = "ADMIN";
+          matchedUser = DEMO_USERS.ADMIN;
         }
 
-        if (matchedRole) {
-          signInWithDemoRole(matchedRole);
+        if (matchedRole && matchedUser) {
+          setActiveRole(matchedRole);
+          setLocalAuthUser(matchedUser);
+          if (typeof window !== "undefined") {
+            localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(matchedUser));
+            localStorage.setItem(STORAGE_KEY, matchedRole);
+          }
           return { error: null, role: matchedRole };
         }
       }
 
       return { error: new Error("Invalid login credentials. Please check your email and password.") };
     },
-    [syncProfile, signInWithDemoRole],
+    [syncProfile],
   );
 
   const signInWithGoogle = useCallback(async () => {
@@ -286,6 +334,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signUpWithEmail = useCallback(
     async (email: string, password: string, name: string, role: UserRole) => {
       try {
+        if (!isSupabaseConfigured()) {
+          const registeredUser: User = {
+            id: `usr_${Date.now()}`,
+            name,
+            role,
+            roleLabel: DEMO_USERS[role]?.roleLabel || "Territory Manager",
+            email,
+            territory: "Field Territory",
+            reportingManager: "Manager",
+            currentCampaignId: "cardiocare-a",
+            initials: name.slice(0, 2).toUpperCase(),
+          };
+          setLocalAuthUser(registeredUser);
+          setActiveRole(role);
+          if (typeof window !== "undefined") {
+            localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(registeredUser));
+            localStorage.setItem(STORAGE_KEY, role);
+          }
+          return { error: null };
+        }
+
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
@@ -297,6 +366,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (data.user) {
           setSupabaseUser(data.user);
           await syncProfile(data.user);
+          if (data.session) {
+            setSession(data.session);
+          }
+        }
+        const registeredUser: User = {
+          id: data.user?.id || `usr_${Date.now()}`,
+          name,
+          role,
+          roleLabel: DEMO_USERS[role]?.roleLabel || "Territory Manager",
+          email,
+          territory: "Field Territory",
+          reportingManager: "Manager",
+          currentCampaignId: "cardiocare-a",
+          initials: name.slice(0, 2).toUpperCase(),
+        };
+        setLocalAuthUser(registeredUser);
+        setActiveRole(role);
+        if (typeof window !== "undefined") {
+          localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(registeredUser));
+          localStorage.setItem(STORAGE_KEY, role);
         }
         return { error: null };
       } catch (err: any) {
@@ -317,14 +406,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(null);
       setSupabaseUser(null);
       setLiveProfile(null);
-      signInWithDemoRole("TM");
+      setLocalAuthUser(null);
+      setActiveRole("TM");
+      if (typeof window !== "undefined") {
+        localStorage.removeItem(LOCAL_AUTH_KEY);
+        localStorage.removeItem(STORAGE_KEY);
+      }
     }
-  }, [session, signInWithDemoRole]);
+  }, [session]);
 
   const user = useMemo(() => {
     if (liveProfile) return liveProfile;
+    if (localAuthUser) {
+      if (localAuthUser.role !== activeRole && DEMO_USERS[activeRole]) {
+        return {
+          ...localAuthUser,
+          role: activeRole,
+          roleLabel: DEMO_USERS[activeRole].roleLabel,
+        };
+      }
+      return localAuthUser;
+    }
     return DEMO_USERS[activeRole] || DEMO_USERS.TM;
-  }, [liveProfile, activeRole]);
+  }, [liveProfile, localAuthUser, activeRole]);
+
+  const isAuthenticated = Boolean(session || supabaseUser || localAuthUser);
 
   const value = useMemo(
     () => ({
@@ -332,7 +438,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       supabaseUser,
       user,
       role: user.role,
-      isAuthenticated: Boolean(session || activeRole),
+      isAuthenticated,
       isLoading,
       signInWithEmail,
       signInWithGoogle,
@@ -344,6 +450,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       supabaseUser,
       user,
+      isAuthenticated,
       isLoading,
       activeRole,
       signInWithEmail,

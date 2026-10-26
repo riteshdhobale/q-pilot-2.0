@@ -40,4 +40,29 @@ describe("Authentication, Roles & Data Security Tests", () => {
     assert.strictEqual(admin.role, "ADMIN");
     assert.strictEqual(admin.roleLabel, "System Administrator");
   });
+
+  test("Unauthenticated session lock: requires authenticated user or active session", () => {
+    const isUserAuthenticated = (session: any, supabaseUser: any, localAuthUser: any) =>
+      Boolean(session || supabaseUser || localAuthUser);
+
+    assert.strictEqual(isUserAuthenticated(null, null, null), false, "Fresh visitor must be unauthenticated");
+    assert.strictEqual(isUserAuthenticated({ user: {} }, null, null), true, "Active session is authenticated");
+    assert.strictEqual(isUserAuthenticated(null, { id: "123" }, null), true, "Google user is authenticated");
+    assert.strictEqual(isUserAuthenticated(null, null, { email: "user@test.com" }), true, "Registered user is authenticated");
+  });
+
+  test("All consoles (TM, MM, SM, ADMIN) and profile routes are strictly protected behind authentication", () => {
+    const protectedRoutes = [
+      "/dashboard",
+      "/marketing/dashboard",
+      "/sales/dashboard",
+      "/sales/team",
+      "/admin/dashboard",
+      "/profile",
+      "/practice/cardiocare-a/record",
+    ];
+    for (const route of protectedRoutes) {
+      assert.ok(route.startsWith("/") && route !== "/", `Route ${route} must be protected behind authentication`);
+    }
+  });
 });

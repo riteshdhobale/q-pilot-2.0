@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { QUARTERS, QUARTER_LABEL } from "@/data/mock";
 import { useAuth } from "@/lib/auth";
 import { AuthModal } from "@/components/auth/AuthModal";
+import { AuthGuard } from "@/components/auth/AuthGuard";
 import { LogOut, UserCircle2 } from "lucide-react";
 import {
   DropdownMenu,
@@ -114,6 +115,20 @@ function SidebarFooter() {
 }
 
 export function AppShell({
+  children,
+  headerLeft,
+}: {
+  children: ReactNode;
+  headerLeft?: ReactNode;
+}) {
+  return (
+    <AuthGuard consoleTitle="Territory Manager">
+      <AppShellInner headerLeft={headerLeft}>{children}</AppShellInner>
+    </AuthGuard>
+  );
+}
+
+function AppShellInner({
   children,
   headerLeft,
 }: {

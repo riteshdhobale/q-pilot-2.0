@@ -7,6 +7,7 @@ import {
   BarChart3,
   CheckCircle2,
   LineChart,
+  Lock,
   LogIn,
   LogOut,
   Megaphone,
@@ -110,6 +111,21 @@ const capabilities = [
 function LandingPage() {
   const { user, role, signInWithDemoRole, isAuthenticated, supabaseUser, signOut } = useAuth();
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authDefaultRole, setAuthDefaultRole] = useState<UserRole>("TM");
+  const [authDefaultTab, setAuthDefaultTab] = useState<"signin" | "signup">("signup");
+  const navigate = useNavigate();
+
+  const handleConsoleLaunch = (targetRole: UserRole, roleTitle: string, targetPath: string) => {
+    if (!isAuthenticated) {
+      setAuthDefaultRole(targetRole);
+      setAuthDefaultTab("signup");
+      setAuthModalOpen(true);
+      toast.info(`Please register or sign in to access the ${roleTitle} console.`);
+      return;
+    }
+    signInWithDemoRole(targetRole);
+    navigate({ to: targetPath as any });
+  };
 
   return (
     <div className="aurora-field min-h-screen overflow-hidden">
@@ -123,7 +139,7 @@ function LandingPage() {
           <span className="hidden rounded-xl border border-border/70 bg-card/70 px-3 py-2 text-xs font-bold text-navy backdrop-blur sm:block">
             {QUARTER_LABEL}
           </span>
-          {supabaseUser ? (
+          {isAuthenticated ? (
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -132,7 +148,7 @@ function LandingPage() {
               >
                 <span className="size-2 rounded-full bg-success animate-pulse" />
                 <span className="text-primary font-bold truncate max-w-[150px]">
-                  {supabaseUser.email}
+                  {supabaseUser?.email || user.email || user.name}
                 </span>
                 <span className="text-muted-foreground hidden sm:inline">({user.roleLabel})</span>
               </button>
@@ -152,25 +168,33 @@ function LandingPage() {
           ) : (
             <button
               type="button"
-              onClick={() => setAuthModalOpen(true)}
+              onClick={() => {
+                setAuthDefaultTab("signin");
+                setAuthModalOpen(true);
+              }}
               className="inline-flex h-9 items-center gap-2 rounded-xl border border-border/70 bg-card/80 px-3 text-xs font-bold text-navy backdrop-blur transition-colors hover:border-primary/40 hover:bg-card cursor-pointer"
             >
               <LogIn className="size-3.5 text-primary" />
-              <span>Sign In / Role</span>
+              <span>Sign In / Register</span>
             </button>
           )}
-          <Link
-            to="/admin/dashboard"
-            onClick={() => signInWithDemoRole("ADMIN")}
-            className="inline-flex h-9 items-center gap-2 rounded-xl border border-border/70 bg-card/70 px-3 text-xs font-bold text-navy backdrop-blur transition-colors hover:border-navy/30 hover:bg-card"
+          <button
+            type="button"
+            onClick={() => handleConsoleLaunch("ADMIN", "Super Admin", "/admin/dashboard")}
+            className="inline-flex h-9 items-center gap-2 rounded-xl border border-border/70 bg-card/70 px-3 text-xs font-bold text-navy backdrop-blur transition-colors hover:border-navy/30 hover:bg-card cursor-pointer"
           >
             <ShieldCheck className="size-4" />
             Admin
-          </Link>
+          </button>
         </div>
       </header>
 
-      <AuthModal open={authModalOpen} onOpenChange={setAuthModalOpen} />
+      <AuthModal
+        open={authModalOpen}
+        onOpenChange={setAuthModalOpen}
+        defaultRole={authDefaultRole}
+        defaultTab={authDefaultTab}
+      />
 
       <main className="relative mx-auto w-full max-w-[1200px] px-5 pb-20 sm:px-8">
         <section className="animate-rise pt-8 text-center sm:pt-14">
@@ -189,14 +213,23 @@ function LandingPage() {
             and team coaching — all running on the same approved content and AI assessment.
           </p>
 
-          {supabaseUser && (
+          {isAuthenticated ? (
             <div className="animate-rise mx-auto mt-6 max-w-xl rounded-2xl border border-primary/30 bg-card/90 p-3.5 text-center backdrop-blur shadow-xs">
               <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-navy font-bold">
                 <span className="inline-flex items-center gap-1 rounded-full bg-success/15 text-success px-2.5 py-0.5 text-[11px] font-extrabold">
-                  <CheckCircle2 className="size-3.5" /> Signed In
+                  <CheckCircle2 className="size-3.5" /> Authenticated
                 </span>
-                <span className="text-navy">{supabaseUser.email}</span>
+                <span className="text-navy">{supabaseUser?.email || user.email || user.name}</span>
                 <span className="text-muted-foreground font-normal">• Click any console below to enter:</span>
+              </div>
+            </div>
+          ) : (
+            <div className="animate-rise mx-auto mt-6 max-w-xl rounded-2xl border border-border/80 bg-card/70 p-3.5 text-center backdrop-blur shadow-xs">
+              <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground font-medium">
+                <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-bold text-navy">
+                  <Lock className="size-3" /> Consoles Locked
+                </span>
+                <span>Select a console below to sign up or sign in and unlock your workspace</span>
               </div>
             </div>
           )}
@@ -204,12 +237,12 @@ function LandingPage() {
 
         <section className="mt-12 grid gap-5 lg:grid-cols-3">
           {consoles.map((item, index) => (
-            <Link
+            <button
               key={item.role}
-              to={item.to}
-              onClick={() => signInWithDemoRole(item.roleKey)}
+              type="button"
+              onClick={() => handleConsoleLaunch(item.roleKey, item.role, item.to)}
               style={{ animationDelay: `${120 + index * 90}ms` }}
-              className={`glass-card lift-hover animate-rise group relative flex flex-col overflow-hidden p-6 hover:-translate-y-1.5 hover:shadow-[var(--shadow-card-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${item.ring}`}
+              className={`glass-card lift-hover animate-rise group relative flex flex-col overflow-hidden p-6 text-left hover:-translate-y-1.5 hover:shadow-[var(--shadow-card-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${item.ring}`}
             >
               <span
                 className={`pointer-events-none absolute -right-16 -top-16 size-40 rounded-full bg-gradient-to-br ${item.glow} to-transparent opacity-0 blur-2xl transition-opacity duration-500 group-hover:opacity-100`}
@@ -237,10 +270,17 @@ function LandingPage() {
                 ))}
               </ul>
               <span className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-primary">
-                {supabaseUser ? `Open ${item.role} Console` : item.cta}
+                {isAuthenticated ? (
+                  `Open ${item.role} Console`
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-muted-foreground group-hover:text-primary">
+                    <Lock className="size-3.5" />
+                    Sign up to access {item.role}
+                  </span>
+                )}
                 <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-1" />
               </span>
-            </Link>
+            </button>
           ))}
         </section>
 
@@ -283,13 +323,14 @@ function LandingPage() {
                 </p>
               </div>
             </div>
-            <Link
-              to="/admin/dashboard"
-              className="group inline-flex h-11 items-center gap-2 rounded-xl bg-navy px-5 text-sm font-semibold text-navy-foreground transition-all hover:bg-navy/90 hover:shadow-[var(--shadow-card-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            <button
+              type="button"
+              onClick={() => handleConsoleLaunch("ADMIN", "Super Admin", "/admin/dashboard")}
+              className="group inline-flex h-11 items-center gap-2 rounded-xl bg-navy px-5 text-sm font-semibold text-navy-foreground transition-all hover:bg-navy/90 hover:shadow-[var(--shadow-card-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
             >
-              Open admin console
+              {isAuthenticated ? "Open admin console" : "Sign in to access admin"}
               <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
-            </Link>
+            </button>
           </div>
 
           <div className="glass-card flex items-center gap-5 p-6">
