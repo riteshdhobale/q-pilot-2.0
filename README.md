@@ -1,13 +1,13 @@
 # Q-Pilot 2.0 — AI-Assisted Pharmaceutical Detailing Evaluation Platform
 
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.8%20Strict-blue?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-blue?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React 19](https://img.shields.io/badge/React-19.2-61dafb?logo=react&logoColor=black)](https://react.dev/)
 [![TanStack Start](https://img.shields.io/badge/TanStack-Start%20%2F%20Router-ff4154)](https://tanstack.com/router)
-[![Google Gemini API](https://img.shields.io/badge/Google%20Gemini-3.5%20Flash--Lite%20Multimodal-orange?logo=google&logoColor=white)](https://ai.google.dev/)
-[![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL%20%2B%20Storage-3ecf8e?logo=supabase&logoColor=white)](https://supabase.com/)
+[![Google Gemini API](https://img.shields.io/badge/Google%20Gemini-3.8%20Flash%20Multimodal-orange?logo=google&logoColor=white)](https://ai.google.dev/)
+[![Supabase](https://img.shields.io/badge/Supabase-Auth%20%2B%20PostgreSQL%20%2B%20Storage-3ecf8e?logo=supabase&logoColor=white)](https://supabase.com/)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind-CSS%20v4-38bdf8?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![Tests](https://img.shields.io/badge/Node.js%20Test%20Runner-19%20Passed%20(100%25)-success)](tests/)
-[![Build](https://img.shields.io/badge/Vite%20Build-Clean%20(1.52s)-brightgreen)](package.json)
+[![Tests](https://img.shields.io/badge/Node.js%20Test%20Runner-31%20Passed%20(100%25)-success)](tests/)
+[![Vercel](https://img.shields.io/badge/Deploy-Vercel%20%2F%20Nitro-black?logo=vercel&logoColor=white)](https://vercel.com/)
 
 > **Applied AI Engineering & Systems Portfolio Project**: An end-to-end evaluation system that transcribes pharmaceutical sales detailing pitches, matches clinical concepts against approved scientific rubrics, enforces deterministic compliance guardrails, and generates structured coaching analytics across four role-based consoles.
 
@@ -78,25 +78,27 @@ flowchart TD
         STORAGE["Supabase Storage<br/>(Bucket: practice-audio)"]
     end
 
-    subgraph Intelligence["Multimodal AI Intelligence Engine"]
-        HINTS["Vocabulary Lexicon Builder<br/>(Dynamic Pharma Hints)"]
-        GEMINI["Google Gemini Generative AI<br/>Primary: gemini-3.5-flash-lite<br/>Fallback: gemini-3.1-flash-lite, 3.8-flash"]
-        PARSER["Clinical Entity Matcher<br/>+ Word-Level Transcript Timestamps"]
-        DETERM["Deterministic Scoring Algorithm<br/>(35% Mand + 25% Adh + 20% Obj + 20% Comm)"]
-        GUARD["Compliance Guardrails<br/>• Mandatory Gating (<60% blocks Ready)<br/>• Prohibited Claim Penalty (-25pts)<br/>• Human Escalation Review Flag"]
+    subgraph Intelligence["Multimodal AI & Server Proxy Tier"]
+        HINTS["Vocabulary Lexicon Builder<br/>(500 Clinical Tags + 8 Risk Tiers)"]
+        PROXY["Nitro / Vite Server Proxy<br/>(/api/gemini/evaluate)"]
+        GEMINI["Google Gemini REST API<br/>Primary: gemini-3.8-flash<br/>Fallbacks: gemini-3.5-transcribe, gemini-flash-latest"]
+        PARSER["Concept Detection & Evidence<br/>+ Verbatim Transcript Turns"]
+        DETERM["Deterministic Scoring Engine<br/>(35% Mand + 25% Sci + 20% Adh + 10% Input + 10% Close)"]
+        GUARD["Compliance Guardrails<br/>• Accuracy & Adherence Gating (Strong / Good / Needs Focus)<br/>• Prohibited Claim Penalty (-25pts/claim)<br/>• Confidence Escalation (<70% Human Review)"]
     end
 
-    subgraph Persistence["Data Persistence Tier (Supabase PostgreSQL)"]
-        DB_CATALOG["Catalog: campaigns, products, pitches, assessment_rubrics"]
+    subgraph Persistence["Data & Auth Tier (Supabase)"]
+        DB_CATALOG["Catalog: campaigns, products, pitches, vocabulary_tags, rubrics"]
         DB_ATTEMPTS["Activity: practice_attempts, transcripts, assessment_results"]
-        DB_USERS["Auth & Profiles: auth.users, profiles (TM, MM, SM, ADMIN)"]
+        DB_USERS["AuthGuard & Profiles: Google OAuth + Email/Password (TM, MM, SM, ADMIN)"]
     end
 
     TM -->|Records Detailing Pitch| REC
     REC -->|Uploads Binary| STORAGE
     STORAGE -.->|On 404 Error| FALLBACK
-    REC -->|Direct Base64 Payload| GEMINI
-    HINTS -->|Pharma Terminology Hints| GEMINI
+    REC -->|Base64 Payload| PROXY
+    HINTS -->|Pharma Terminology Hints| PROXY
+    PROXY -->|Server x-goog-api-key| GEMINI
     GEMINI --> PARSER
     PARSER --> DETERM
     DETERM --> GUARD
@@ -109,9 +111,10 @@ flowchart TD
 
 ### Component Breakdown
 1. **Frontend**: React 19 with TanStack Start / TanStack Router using strictly typed, file-based routing. UI primitives styled with Tailwind CSS v4 and Radix UI components.
-2. **Audio Processing**: Direct browser microphone capture using `MediaRecorder` encoding to `audio/webm; codecs=opus`. Includes an in-memory `URL.createObjectURL` fallback mechanism to guarantee local playback even if network storage requests fail.
-3. **AI Inference**: Direct integration with Google Gemini multimodal models (`gemini-3.5-flash-lite` primary; `gemini-3.1-flash-lite` and `gemini-3.8-flash` fallbacks).
-4. **Data Persistence**: Supabase PostgreSQL housing tables for campaigns, products, pitches, rubrics, practice attempts, transcripts, and dimensional assessment scorecards.
+2. **Authentication & Route Locking**: Supabase Auth (Google OAuth + Email/Password) paired with `AuthGuard` (`src/components/auth/AuthGuard.tsx`) locking all four role consoles and `/profile` behind registration/sign-in.
+3. **Audio Processing**: Direct browser microphone capture using `MediaRecorder` encoding to `audio/webm; codecs=opus`. Includes an in-memory `URL.createObjectURL` fallback mechanism to guarantee local playback even if remote storage fails.
+4. **Server-Side AI Proxy & Inference**: Node.js/Nitro proxy (`src/server/gemini-proxy.ts` & `src/server.ts`) calling Google Gemini REST API (`gemini-3.8-flash`, `gemini-3.5-transcribe`, `gemini-flash-latest`) with server-side `x-goog-api-key` headers.
+5. **Data Persistence**: Supabase PostgreSQL housing tables for campaigns, products, pitches, 500 clinical vocabulary tags, rubrics, practice attempts, transcripts, and dimensional assessment scorecards.
 
 ---
 
@@ -234,41 +237,42 @@ flowchart TD
 * **Status Enum**: Strictly constrained to `"met"` | `"partially_met"` | `"missed"` | `"unsupported_claim"`.
 
 ### 4. Deterministic Application-Level Scoring
-To prevent hallucinated scores, `calculateApplicationScores` executes pure mathematical evaluation in TypeScript:
-$$\text{Mandatory Score} = \frac{\sum \text{Matched Mandatory Items}}{\text{Total Mandatory Rubric Items}} \times 100$$
-$$\text{Adherence Score} = \frac{\text{Met Items} \times 1.0 + \text{Partial Items} \times 0.5}{\text{Total Pitch Rubric Items}} \times 100$$
-$$\text{Overall Score} = (M \times 0.35) + (A \times 0.25) + (O \times 0.20) + (C \times 0.20) - (P \times 25)$$
-Where $M$ = Mandatory, $A$ = Adherence, $O$ = Objections, $C$ = Clarity, and $P$ = Prohibited claim count.
+To prevent hallucinated scores, `calculateApplicationScores` (`src/services/ai.ts`) executes pure mathematical evaluation in TypeScript across 5 concept dimensions:
+$$\text{Weighted Score} = (M \times 0.35) + (S \times 0.25) + (A \times 0.20) + (I \times 0.10) + (C \times 0.10) - (P \times 25)$$
+Where $M$ = Mandatory Messages, $S$ = Scientific Accuracy, $A$ = Pitch Adherence, $I$ = Input Explanation, $C$ = Closing Ask, and $P$ = Prohibited claim count (clamped to $\ge 25$ when critical claims are present).
 
-### 5. Regulatory Compliance Safety Gates
-* **Mandatory Floor Gate**: If $\text{Mandatory Score} < 60$, the representative is programmatically barred from receiving a `"ready"` verdict, regardless of how articulate or fluent their communication score was.
-* **Prohibited Claim Violation**: Any detected off-label claim deducts an immediate 25 points and sets `requires_human_review = true`.
-* **Low Confidence Escalation**: If average transcription confidence is $<70\%$, the attempt is automatically routed to a human manager for manual verification.
+Component rollups and readiness status (`Strong` / `Good` / `Needs Focus`):
+* **Accuracy** = $M \times 0.58 + S \times 0.42$
+* **Adherence** = $A \times 0.50 + I \times 0.25 + C \times 0.25$
+* **Strong (`ready`)**: `accuracy >= 90 && adherence >= 90` (with zero prohibited claims)
+* **Good (`on_track`)**: `accuracy >= 80 && adherence >= 80` (with zero prohibited claims)
+* **Needs Focus (`needs_focus`)**: Below 80 on either axis or any prohibited claim detected
+
+### 5. Regulatory Compliance Safety Gates & Clinical Vocabulary Guardrails
+* **500-Tag Pharma Lexicon (`src/data/vocabulary-tags.ts`)**: 500 clinical terms across 20+ therapy areas and 8 risk classifications (`No-risk`, `Caution`, `High-risk`, `AE flag`, `Block`, `Urgent PV flag`, `PV flag`, `PV/Quality flag`).
+* **Accuracy & Adherence Gating**: Scores below 80% on either clinical accuracy or pitch adherence prevent a `Strong` / `Good` readiness classification.
+* **Prohibited Claim Violation**: Any detected off-label or `Block`-tagged claim deducts 25 points per claim, caps rating at 50, forces `"needs_focus"`, and sets `requiresHumanReview = true`.
+* **Low Confidence Escalation**: If transcription confidence is $<70\%$, the attempt is automatically routed to a human manager for manual verification.
 
 ---
 
 ## 6. Scoring & Evaluation Methodology
 
-### Verification & Synthetic Testing
+### Verification & Automated Testing
 
-The repository includes a dedicated automated test suite (`tests/scoring.test.ts`) that runs 10 synthetic grading scenarios against the scoring engine using the native Node.js test runner:
+The repository includes 5 automated test suites (**31 passing tests total**) executed via the native Node.js test runner:
 
 ```bash
 npm test
 ```
 
-| Scenario ID | Test Condition | Expected Behavior | Verification Status |
-| :---: | :--- | :--- | :---: |
-| **01** | Fully compliant pitch meeting all rubric points | High score ($>85$), `"ready"` status | **PASS** |
-| **02** | Partially complete pitch missing secondary claims | Moderate score ($70\text{--}84$), `"on_track"` status | **PASS** |
-| **03** | Weak pitch with multiple missed indications | Low score ($<70$), `"needs_focus"`, human review flag | **PASS** |
-| **04** | High communication clarity but missing mandatory safety warning | Overall score penalized, `"ready"` status blocked | **PASS** |
-| **05** | Presence of a prohibited/off-label claim | -25 point penalty, `requires_human_review: true` | **PASS** |
-| **06** | Clinically accurate paraphrasing of medical terms | Concepts correctly credited as `"met"` | **PASS** |
-| **07** | Low transcription confidence ($<70\%$) | Flagged for supervisory human review | **PASS** |
-| **08** | Silent or empty audio transcript | Score = 0, repeat practice required | **PASS** |
-| **09** | Missing rubric definition in database | Graceful fallback to default brand indications | **PASS** |
-| **10** | Exact score boundary conditions ($69.9$ vs $70.0$, $84.9$ vs $85.0$) | Strict categorization without off-by-one errors | **PASS** |
+| Test Suite | Coverage Scope | Tests | Status |
+| :--- | :--- | :---: | :---: |
+| `tests/ai_pipeline.test.ts` | Vocabulary hint generation, negative prompt constraints, API key resolution | 3 | **PASS** |
+| `tests/auth_security.test.ts` | 4-role isolation (TM/MM/SM/ADMIN), unauthenticated session lock, route protection | 7 | **PASS** |
+| `tests/gemini_transcription.test.ts` | Verbatim transcript parsing, HTTP 404 model fallback, 400/403 auth handling, empty speech | 4 | **PASS** |
+| `tests/scoring.test.ts` | Weight totals, Strong/Good/Needs Focus tiers, prohibited claims, paraphrasing, boundary math | 11 | **PASS** |
+| `tests/vocabulary.test.ts` | 500 WhatsApp vocabulary tags, 8 risk tags, 20+ therapy areas, synonym search, guardrails | 6 | **PASS** |
 
 ### Recommended Future Validation Roadmap
 The following evaluation initiatives are recommended prior to large-scale commercial deployment:
@@ -278,9 +282,9 @@ The following evaluation initiatives are recommended prior to large-scale commer
 
 ---
 
-## 7. Backend, Data Model & Product Integration
+## 7. Backend, Data Model & Authentication
 
-Persistence is implemented using Supabase PostgreSQL. Core entities and their relational schema:
+Persistence and identity are implemented using Supabase PostgreSQL, Storage, and Auth. Core entities and their relational schema:
 
 ```
 ┌──────────────────┐       ┌──────────────────────┐       ┌────────────────────────┐
@@ -305,22 +309,23 @@ Persistence is implemented using Supabase PostgreSQL. Core entities and their re
                                                    └───────────────────────┘
 ```
 
-### Role-Based Authorization
-The platform enforces role-based views and actions across four tiers:
-* **Territory Manager (TM)**: Scoped to assigned regional products; access to brand training, audio detailing recorder, and personal diagnostic scorecards.
-* **Sales Manager (SM)**: Supervisory dashboard tracking regional readiness, low performer drill-downs, and coaching assignment workflows.
-* **Marketing Manager (MM)**: Content authoring hub for publishing approved pitches, managing campaigns, and configuring brand vocabulary banks.
-* **System Administrator (ADMIN)**: Enterprise governance, user invitation workflows, and territory assignment mappings.
+### Authentication & Role-Based Authorization
+* **Console Access Lock (`AuthGuard`)**: All role consoles (`AppShell`, `ConsoleShell`, `SalesShell`) and `/profile` are gated behind authentication (`src/components/auth/AuthGuard.tsx`). Unauthenticated visitors are prompted to register or sign in before workspace data renders.
+* **Google OAuth & Email Auth (`AuthModal` + `src/lib/auth.tsx`)**: Supports Supabase Email/Password sign-up/sign-in and Google OAuth, displaying the active signed-in profile and role-specific console launcher.
+* **Four Role-Based Consoles**:
+  * **Territory Manager (TM)**: Scoped to assigned regional products; access to brand training, audio detailing recorder, and personal diagnostic scorecards.
+  * **Sales Manager (SM)**: Supervisory dashboard tracking regional readiness, low performer drill-downs, and coaching assignment workflows.
+  * **Marketing Manager (MM)**: Content authoring hub for publishing approved pitches, managing campaigns, and configuring the 500-tag clinical vocabulary lexicon.
+  * **System Administrator (ADMIN)**: Enterprise governance, user invitation workflows, security audit, and territory assignment mappings.
 
 ---
 
 ## 8. Reliability, Privacy & Security Engineering
 
-* **Resilient Audio Fallback**: If the remote Supabase storage bucket (`practice-audio`) is unreachable or returns HTTP errors, the application captures the audio into an in-memory `URL.createObjectURL` blob. The user is never blocked from immediate playback or AI evaluation during active sessions.
-* **Negative Constraint Prompting**: Prompts contain explicit boundary instructions forbidding the LLM from hallucinating conversational replies, simulating doctor dialog, or injecting synthetic commentary.
-* **Model Fallback Chain**: In `src/services/ai.ts`, Gemini requests run through an active fallback chain:
-  `["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"]`. If Google's API returns a 503 high-demand or rate-limit error, the client attempts the next model automatically.
-* **Recommended Production Security Improvement**: In the current frontend architecture, `VITE_GEMINI_API_KEY` is resolved client-side. For enterprise multi-tenant deployments, this API call should be routed through a backend Supabase Edge Function to prevent key inspection in browser network tabs.
+* **Server-Side Gemini Proxy (`/api/gemini/evaluate`)**: Both Vite dev middleware (`vite.config.ts`) and Nitro production (`src/server.ts` → `src/server/gemini-proxy.ts`) route requests server-to-server using the `x-goog-api-key` header so `GEMINI_API_KEY` stays out of client-side payloads, with diagnostic attempt telemetry.
+* **Model Fallback Chain**: In `src/server/gemini-proxy.ts`, Gemini requests dispatch cleanly through fallback tiers (`["gemini-3.5-transcribe", "gemini-3.8-flash", "gemini-flash-latest"]` for transcription tasks and `["gemini-3.8-flash", "gemini-flash-latest"]` for evaluation) without silently fabricating transcripts on API failures.
+* **Resilient Audio Fallback**: If the remote Supabase storage bucket (`practice-audio` / `audio-recordings`) is unreachable or returns HTTP errors, the application captures the audio into an in-memory `URL.createObjectURL` blob so users never lose active recordings.
+* **Negative Constraint Prompting**: Prompts explicitly forbid the LLM from hallucinating conversational replies, simulating doctor dialog, or inventing transcript lines on silent audio.
 
 ---
 
@@ -328,37 +333,35 @@ The platform enforces role-based views and actions across four tiers:
 
 ### Prerequisites
 * Node.js v22+
-* npm or pnpm
+* npm or bun
 * A Google Gemini API Key ([Google AI Studio](https://aistudio.google.com/))
 * A Supabase project instance ([Supabase](https://supabase.com/))
 
 ### 1. Clone & Install
 ```bash
-git clone https://github.com/jarvisquantae/jarvisQPilot.git
-cd jarvisQPilot
+git clone <your-github-repo-url>
+cd q-pilot-2.0
 npm install
 ```
 
 ### 2. Environment Configuration
-Create a `.env` file in the root directory:
+Copy `.env.example` to `.env` and fill in your keys:
 ```ini
 # Supabase Configuration
 VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
 
-# Google Gemini AI Configuration
+# Google Gemini AI Configuration (server proxy prefers GEMINI_API_KEY)
+GEMINI_API_KEY=your-gemini-api-key
 VITE_GEMINI_API_KEY=your-gemini-api-key
 ```
 
 ### 3. Verify Health & Automated Tests
 ```bash
-# Execute automated AI & scoring test suites (19 tests)
+# Execute automated AI, auth, vocabulary & scoring test suites (31 tests)
 npm test
 
-# Run strict TypeScript compiler verification (0 errors)
-npx tsc --noEmit
-
-# Run production SSR & client build
+# Run production SSR & client build (Vite + Nitro)
 npm run build
 ```
 
@@ -366,43 +369,52 @@ npm run build
 ```bash
 npm run dev
 ```
-The application will be accessible at `http://localhost:8080`.
 
 ---
 
 ## 10. Repository Structure
 
 ```text
-├── package.json               # Dependencies, scripts, and Node.js test configuration
-├── tsconfig.json              # TypeScript 5.8 strict compiler options
-├── vite.config.ts             # Vite 8 + TanStack Start configuration
-├── netlify.toml               # Netlify build and deployment specification
-├── tests/                     # Automated test suites (Node.js test runner)
-│   ├── ai_pipeline.test.ts    # Vocabulary injection & prompt constraint tests
-│   ├── auth_security.test.ts  # Role isolation & profile security tests
-│   └── scoring.test.ts        # 10 synthetic rubric & boundary scoring tests
+├── package.json                       # Dependencies, scripts, and Node.js test configuration
+├── tsconfig.json                      # TypeScript 5.8 compiler options
+├── vite.config.ts                     # Vite 8 + TanStack Start + Gemini dev proxy middleware
+├── netlify.toml                       # Netlify build and deployment specification
+├── tests/                             # Automated test suites (31 tests via node:test)
+│   ├── ai_pipeline.test.ts            # Vocabulary injection & prompt constraint tests
+│   ├── auth_security.test.ts          # Role isolation & AuthGuard session lock tests
+│   ├── gemini_transcription.test.ts   # Proxy error handling, 404 fallback & transcript parsing
+│   ├── scoring.test.ts                # 11 synthetic rubric & boundary scoring tests
+│   └── vocabulary.test.ts             # 500 clinical vocabulary tag & guardrail tests
 ├── src/
+│   ├── server.ts                      # Production SSR entry & /api/gemini/evaluate handler
+│   ├── server/
+│   │   └── gemini-proxy.ts            # Server-side Gemini REST dispatch & model fallbacks
+│   ├── data/
+│   │   └── vocabulary-tags.ts         # 500 curated clinical & pharmacovigilance vocabulary tags
 │   ├── lib/
-│   │   ├── auth.tsx           # Authentication context and role switching logic
-│   │   ├── supabase.ts        # Supabase client instantiation & env resolution
-│   │   └── users.ts           # Pure TypeScript role definitions & demo profiles
+│   │   ├── auth.tsx                   # Supabase + Google OAuth context & role management
+│   │   ├── supabase.ts                # Supabase client instantiation & env resolution
+│   │   └── users.ts                   # Pure TypeScript role definitions & profile helpers
 │   ├── services/
-│   │   ├── ai.ts              # Gemini multimodal audio evaluation & scoring engine
-│   │   ├── practice.ts        # Practice attempt lifecycle & persistence
-│   │   ├── qpilot.ts          # Catalog data access & dashboard aggregations
-│   │   └── storage.ts         # Audio upload & in-memory Blob URL fallback handler
+│   │   ├── ai.ts                      # Multimodal evaluation client & deterministic scoring
+│   │   ├── practice.ts                # Practice attempt lifecycle & persistence
+│   │   ├── qpilot.ts                  # Catalog data access & dashboard aggregations
+│   │   └── storage.ts                 # Audio upload & in-memory Blob URL fallback handler
 │   ├── types/
-│   │   └── index.ts           # Core domain models, rubrics, and scorecard interfaces
-│   ├── components/            # Reusable UI primitives, audio player, & charts
-│   └── routes/                # File-based TanStack routes
-│       ├── campaigns.*        # TM detailing pitch library & brand learning
-│       ├── practice.*         # Audio detailing recording booth & submission
-│       ├── results.*          # Diagnostic scorecards, radar charts, & feedback
-│       ├── marketing.*        # Marketing manager campaign studio & publishing
-│       ├── sales.*            # Sales manager command center, coaching, & reviews
-│       └── admin.*            # Administrator user & role management
+│   │   └── index.ts                   # Core domain models, rubrics, and scorecard interfaces
+│   ├── components/
+│   │   ├── auth/                      # AuthGuard route protection & AuthModal (Google/Email)
+│   │   └── ...                        # Layout shells, audio player, charts & UI primitives
+│   └── routes/                        # File-based TanStack routes
+│       ├── index.tsx                  # Console launcher landing page
+│       ├── campaigns.*                # TM detailing pitch library & brand learning
+│       ├── practice.*                 # Audio detailing recording booth & submission
+│       ├── results.*                  # Diagnostic scorecards, radar charts, & feedback
+│       ├── marketing.*                # Marketing manager campaign studio & vocabulary lexicon
+│       ├── sales.*                    # Sales manager command center, coaching, & reviews
+│       └── admin.*                    # Administrator user, tenant & role management
 └── supabase/
-    └── migrations/            # SQL migration scripts for schema & storage setup
+    └── migrations/                    # SQL migration scripts for schema & storage setup
 ```
 
 ---
@@ -410,9 +422,9 @@ The application will be accessible at `http://localhost:8080`.
 ## 11. Engineering Decisions & Lessons Learned
 
 1. **Deterministic Scoring vs. LLM Grading**: LLMs excel at qualitative language tasks (extracting quotes, rephrasing, tone assessment) but perform poorly at consistent arithmetic and boundary scoring. Decoupling concept detection from scoring calculation produced a system that is 100% auditable and reproducible across repeated runs.
-2. **Handling Deprecated Models Gracefully**: Google Gemini periodically deprecates model aliases (e.g., `gemini-2.5-flash`). Implementing an active fallback chain prevented catastrophic downtime during API deprecation windows.
+2. **Server-Side AI Proxy & Model Fallbacks**: Routing Gemini inference through `/api/gemini/evaluate` keeps `GEMINI_API_KEY` server-side while handling model alias fallbacks (`gemini-3.8-flash`, `gemini-3.5-transcribe`, `gemini-flash-latest`) transparently with structured diagnostics.
 3. **Resilient Local Audio Playback**: In browser-based media recording, network storage uploads can fail due to bucket permissions or connectivity dropouts. Writing an in-memory fallback using `URL.createObjectURL` ensured users never lose their recorded practice session, even when remote storage writes fail.
-4. **Isolating Pure Logic from React Frameworks**: To enable rapid test execution with native Node.js test runners (`node:test`), extracting business logic and user metadata from JSX files into pure TypeScript modules (`src/lib/users.ts`) enabled sub-millisecond unit test execution without spinning up heavy DOM emulators.
+4. **Isolating Pure Logic from React Frameworks**: Extracting pure scoring logic, vocabulary data, and user definitions into standalone TypeScript modules enabled running all 31 unit tests sub-second with the native `node:test` runner without DOM emulation overhead.
 
 ---
 
@@ -422,9 +434,8 @@ The application will be accessible at `http://localhost:8080`.
   * GitHub: [@riteshimself](https://github.com/riteshimself)  
   * LinkedIn: [linkedin.com/in/ritesh-dhobale](https://linkedin.com/in/ritesh-dhobale)  
 * **Architecture & Core Deliverables**:
-  - End-to-end system design and full-stack implementation (37,000+ lines of TypeScript across React 19 consoles, Supabase schemas, and testing infrastructure).
-  - Engineered the multimodal audio detailing evaluation pipeline with Google Gemini (`gemini-3.5-flash-lite`).
-  - Implemented the deterministic mathematical scoring engine with regulatory safety gating and human-in-the-loop review routing.
-  - Built 4 responsive enterprise consoles across ~45 views using React 19, TanStack Start/Router, and Tailwind v4.
-  - Architected the Supabase PostgreSQL backend schema, audio storage fallback layer, and role-based access control.
-  - Designed and executed the 19-scenario automated test suite achieving 100% pass rates and 0 TypeScript compilation errors.
+  - End-to-end system design and full-stack TypeScript implementation across React 19 consoles, Nitro server proxy, Supabase schemas, and automated testing.
+  - Engineered the server-proxied multimodal audio detailing pipeline with Google Gemini (`gemini-3.8-flash` / `gemini-3.5-transcribe`) and a 500-tag clinical vocabulary guardrail engine.
+  - Implemented the deterministic mathematical scoring engine with regulatory safety gating (`Strong` / `Good` / `Needs Focus`) and human-in-the-loop review routing.
+  - Built 4 responsive, authentication-locked enterprise consoles (`AuthGuard`, Google OAuth, Email Auth) across TanStack Start/Router and Tailwind CSS v4.
+  - Designed and executed a 5-suite, 31-test automated verification suite passing at 100%.

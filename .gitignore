@@ -37,5 +37,10 @@ supabase/.temp/
 *.sln
 *.sw?
 
+# Secrets & Personal Documents
+.env.zip
+Ritesh_Dhobale_*.txt
+
 # Media & Video Generation Output
 brag-output/
+brag-output-*/
