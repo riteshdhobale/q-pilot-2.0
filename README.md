@@ -339,7 +339,7 @@ Persistence and identity are implemented using Supabase PostgreSQL, Storage, and
 
 ### 1. Clone & Install
 ```bash
-git clone <your-github-repo-url>
+git clone https://github.com/riteshdhobale/q-pilot-2.0.git
 cd q-pilot-2.0
 npm install
 ```
@@ -431,7 +431,7 @@ npm run dev
 ## 12. Engineering Leadership & Ownership
 
 * **Lead AI & Systems Engineer**: **Ritesh Dhobale**  
-  * GitHub: [@riteshimself](https://github.com/riteshimself)  
+  * GitHub: [@riteshdhobale](https://github.com/riteshdhobale)  
   * LinkedIn: [linkedin.com/in/ritesh-dhobale](https://linkedin.com/in/ritesh-dhobale)  
 * **Architecture & Core Deliverables**:
   - End-to-end system design and full-stack TypeScript implementation across React 19 consoles, Nitro server proxy, Supabase schemas, and automated testing.
